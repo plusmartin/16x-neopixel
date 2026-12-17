@@ -6,8 +6,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <FastLED.h>
-#include <WiFiUDP.h>
-#include <NTPClient.h>
+#include <time.h>
 #include "configs.h"
 #include "display.h"
 #include "animations.h"
@@ -20,6 +19,7 @@
 #include "gif.h"
 #include "api.h"
 #include "tiktok.h"
+#include "diag.h"
 
 // ── global state (extern'd by api.h) ─────────────────────────────────────────
 CRGB             leds[NUM_LEDS];
@@ -30,8 +30,15 @@ uint32_t         scrollColorHex = 0xFFFFFF;
 uint16_t         scrollSpeed    = 30;
 
 // ── NTP ───────────────────────────────────────────────────────────────────────
-static WiFiUDP    ntpUDP;
-static NTPClient  timeClient(ntpUDP, "pool.ntp.org", TIMEZONE_OFFSET, 60000);
+// ESP32 SNTP syncs in the background and retries on its own.
+static bool timeValid() { return time(nullptr) > 1700000000; }
+static tm nowTm()
+{
+  time_t t = time(nullptr);
+  tm r;
+  localtime_r(&t, &r);
+  return r;
+}
 
 // ── WiFi ──────────────────────────────────────────────────────────────────────
 static bool trySSID(const char* ssid, const char* pass)
@@ -85,7 +92,9 @@ static void drawClockStatic()
   clear();
   char buf[12];
 
-  snprintf(buf, sizeof(buf), "%02d:%02d", timeClient.getHours(), timeClient.getMinutes());
+  tm t = nowTm();
+  if (timeValid()) snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
+  else             strcpy(buf, "--:--");
   drawTextCentered(buf, 4, CRGB(0, 200, 255));
 
   float temp = weatherTempC();
@@ -94,14 +103,15 @@ static void drawClockStatic()
     drawTextCentered(buf, 13, CRGB(255, 140, 0));
   }
 
-  drawTextCentered(dayName(timeClient.getDay()), 22, CRGB(180, 180, 180));
+  if (timeValid()) drawTextCentered(dayName(t.tm_wday), 22, CRGB(180, 180, 180));
   show();
 }
 
 // ── Night mode brightness ─────────────────────────────────────────────────────
 static void updateBrightness()
 {
-  int h = timeClient.getHours();
+  if (!timeValid()) return;
+  int h = nowTm().tm_hour;
   bool night = (h >= 22 || h < 6);
   FastLED.setBrightness(night ? 3 : BRIGHTNESS);
 }
@@ -142,12 +152,12 @@ static void loopAuto()
     textPhase  = true;
     phaseStart = now;
     if (!g_ttNewData) clockIdx = (clockIdx + 1) % 7;  // don't advance clock for TikTok phase
-    timeClient.update();
   }
 
-  int ch = timeClient.getHours();
-  int cm = timeClient.getMinutes();
-  int cs = timeClient.getSeconds();
+  tm t = nowTm();
+  int ch = t.tm_hour;
+  int cm = t.tm_min;
+  int cs = t.tm_sec;
 
   if (textPhase) {
     if (g_ttNewData) {
@@ -227,9 +237,12 @@ void setup()
 
   gifInit();
 
+  configTzTime(TIMEZONE, "pool.ntp.org", "time.google.com");
   if (WiFi.status() == WL_CONNECTED) {
-    timeClient.begin();
-    timeClient.update();
+    for (int i = 0; i < 50 && !timeValid(); i++) delay(100);
+    tm t = nowTm();
+    Serial0.printf("[time] %s %02d:%02d:%02d\n", timeValid() ? "synced" : "NOT synced",
+                   t.tm_hour, t.tm_min, t.tm_sec);
     weatherUpdate();
     tiktokCheck();
     for (int i = 0; i < GIF_BOOT_FETCH; i++) gifFetch();
@@ -271,10 +284,7 @@ void loop()
 
   switch (currentMode) {
     case M_AUTO:        loopAuto();                                        break;
-    case M_CLOCK:
-      timeClient.update();
-      drawClockStatic();
-      break;
+    case M_CLOCK:       drawClockStatic();                                 break;
     case M_PLASMA:      animPlasma();                                      break;
     case M_RAINBOW:     animRainbow();                                     break;
     case M_LIFE:        animLife();                                        break;
@@ -285,6 +295,7 @@ void loop()
     case M_MATRIX_RAIN: animMatrixRain();                                  break;
     case M_STARFIELD:   animStarfield();                                   break;
     case M_METEOR:      animMeteorShower();                                break;
+    case M_DIAG:        drawDiagPattern(); delay(100);                     break;
     case M_CAL_WHITE:
       fill(CRGB(80, 80, 80)); show(); delay(100);
       break;

@@ -30,7 +30,7 @@
 // ── Version ──────────────────────────────────────────────────────────────────
 // Increment before each OTA release. Device prints this on serial at boot and
 // every 10 s. Check serial or /api/mode response to confirm the version running.
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.3.1"
 
 // ── OTA ──────────────────────────────────────────────────────────────────────
 // GitHub Releases asset. Upload firmware.bin to a new release to deploy OTA.
@@ -39,8 +39,8 @@
 
 // ── Time ─────────────────────────────────────────────────────────────────────
 // NTP server: pool.ntp.org (public, no key needed).
-// UTC offset in seconds. Mexico City = UTC-6 = -21600.
-#define TIMEZONE_OFFSET  (-6L * 3600L)
+// POSIX TZ string. Mexico City = UTC-6, no DST since 2022.
+#define TIMEZONE  "CST6"
 
 // ── GIF worker ───────────────────────────────────────────────────────────────
 // Cloudflare Worker proxies GIPHY trending GIFs.

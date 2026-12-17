@@ -9,7 +9,7 @@
 // ── shared state (defined in main.cpp) ───────────────────────────────────────
 enum Mode { M_PLASMA, M_RAINBOW, M_LIFE, M_SCROLL, M_WIPE, M_SPARKLE, M_BREATHE,
             M_FIRE, M_MATRIX_RAIN, M_STARFIELD, M_METEOR,
-            M_CLOCK, M_AUTO, M_CAL_WHITE };
+            M_CLOCK, M_AUTO, M_CAL_WHITE, M_DIAG };
 extern volatile Mode currentMode;
 extern char          scrollMsg[128];
 extern uint32_t      scrollColorHex;
@@ -124,6 +124,7 @@ static void handleMode()
   else if (name == "matrix")    currentMode = M_MATRIX_RAIN;
   else if (name == "starfield") currentMode = M_STARFIELD;
   else if (name == "meteor")    currentMode = M_METEOR;
+  else if (name == "diag")      currentMode = M_DIAG;
   else { server.send(400, "text/plain", "unknown mode"); return; }
   server.send(200, "text/plain", "ok");
 }
