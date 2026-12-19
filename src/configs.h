@@ -30,7 +30,7 @@
 // ── Version ──────────────────────────────────────────────────────────────────
 // Increment before each OTA release. Device prints this on serial at boot and
 // every 10 s. Check serial or /api/mode response to confirm the version running.
-#define FW_VERSION "1.3.1"
+#define FW_VERSION "1.3.2"
 
 // ── OTA ──────────────────────────────────────────────────────────────────────
 // GitHub Releases asset. Upload firmware.bin to a new release to deploy OTA.

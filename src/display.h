@@ -93,6 +93,7 @@ inline void show()
     }
   }
 
+  deadApply(leds);
   FastLED.show();
 }
 

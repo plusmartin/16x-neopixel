@@ -20,6 +20,45 @@ inline void calLoad()
     }
 }
 
+// Dead LEDs: some WS2812B fail dark but pass data through without consuming
+// their 24 bits, shifting every later pixel on that chain. Marked indices are
+// removed from the stream so downstream LEDs get the right data.
+static uint8_t g_dead[NUM_LEDS / 8];  // bitmask by raw LED index
+
+inline bool deadGet(uint16_t i) { return g_dead[i >> 3] & (1 << (i & 7)); }
+
+inline void deadLoad()
+{
+    memset(g_dead, 0, sizeof(g_dead));
+    Preferences p;
+    if (p.begin("dead", true)) {
+        p.getBytes("mask", g_dead, sizeof(g_dead));
+        p.end();
+    }
+}
+
+inline void deadSave()
+{
+    Preferences p;
+    p.begin("dead", false);
+    p.putBytes("mask", g_dead, sizeof(g_dead));
+    p.end();
+}
+
+inline void deadToggle(uint16_t i) { g_dead[i >> 3] ^= (1 << (i & 7)); deadSave(); }
+inline void deadClear() { memset(g_dead, 0, sizeof(g_dead)); deadSave(); }
+
+// Compact each chain in place, skipping dead positions; zero the freed tail.
+inline void deadApply(CRGB *leds)
+{
+    for (int c = 0; c < NUM_LEDS; c += LEDS_PER_PIN) {
+        int w = c;
+        for (int i = c; i < c + LEDS_PER_PIN; i++)
+            if (!deadGet(i)) leds[w++] = leds[i];
+        while (w < c + LEDS_PER_PIN) leds[w++] = CRGB::Black;
+    }
+}
+
 inline void calSave()
 {
     Preferences p;

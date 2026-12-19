@@ -229,6 +229,7 @@ void setup()
   clear(); show();
   Serial0.println("FastLED OK");
   calLoad();
+  deadLoad();
 
   wifiConnect();
   Serial0.println("WiFi done");

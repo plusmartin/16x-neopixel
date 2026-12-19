@@ -151,6 +151,19 @@ static void handleOTA()
   otaUpdate(OTA_URL);
 }
 
+// GET /api/dead?x=3&y=7 toggles a dead LED (display coords), ?clear=1 clears all.
+static void handleDead()
+{
+  if (server.hasArg("clear")) deadClear();
+  if (server.hasArg("x") && server.hasArg("y"))
+    deadToggle(xy(server.arg("x").toInt(), server.arg("y").toInt()));
+  String out = "dead LEDs (x,y):\n";
+  for (int y = 0; y < MATRIX_H; y++)
+    for (int x = 0; x < MATRIX_W; x++)
+      if (deadGet(xy(x, y))) out += String(x) + "," + String(y) + "\n";
+  server.send(200, "text/plain", out);
+}
+
 static void handleCal()
 {
   if (server.hasArg("panel")) {
@@ -183,6 +196,7 @@ inline void apiBegin()
   server.on("/api/brightness",  handleBrightness);
   server.on("/api/ota",         handleOTA);
   server.on("/api/cal",         handleCal);
+  server.on("/api/dead",        handleDead);
   server.begin();
   Serial0.println("HTTP server started");
 }
